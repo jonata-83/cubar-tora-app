@@ -345,7 +345,7 @@ let _id = 1;
 const uid = () => ++_id;
 const SKEY = "cubagem:carga";
 const HKEY = "cubagem:hist";
-const VERSAO = "v206";
+const VERSAO = "v207";
 const BKEY = "cubagem:bandeiras";
 const CORES_BANDEIRA = ["#e05252", "#3fa34d", "#3b82f6", "#eab308", "#a855f7", "#f97316", "#14b8a6", "#ec4899"];
 function cubar(rodo, comp, oco1 = 0, oco2 = 0) {
@@ -738,6 +738,7 @@ function CubagemApp() {
   const [listaEspecies, setListaEspecies] = useState(ESPECIES_COMUNS.filter((n) => n !== "Outra"));
   const [modoExcluirEsp, setModoExcluirEsp] = useState(false);
   const [pickerOpen, setPickerOpen] = useState(false);
+  const [trocarEspId, setTrocarEspId] = useState(null);
   const [backupReset, setBackupReset] = useState(null);
   const [resumoOpen, setResumoOpen] = useState(false);
   const [detalheEspecie, setDetalheEspecie] = useState(null);
@@ -854,7 +855,7 @@ function CubagemApp() {
     });
   }, [carregado]);
   useEffect(() => {
-    if (!pickerOpen) setOutraNome("");
+    if (!pickerOpen) { setOutraNome(""); setTrocarEspId(null); }
   }, [pickerOpen]);
   useEffect(() => {
     if (!carregado) return;
@@ -890,7 +891,30 @@ function CubagemApp() {
     vv.addEventListener("resize", onResize);
     return () => vv.removeEventListener("resize", onResize);
   }, []);
+  const trocarNomeEspecie = (id, n) => {
+    const origem = especies.find((e) => e.id === id);
+    if (!origem || !n || origem.nome === n) return;
+    const destino = especies.find((e) => e.id !== id && e.nome === n);
+    if (destino) {
+      setEspecies((p) => p.filter((e) => e.id !== id).map((e) => e.id === destino.id ? { ...e, toras: [...e.toras, ...origem.toras] } : e));
+      if (espSel === id || (!espSel && especies[0]?.id === id)) setEspSel(destino.id);
+    } else {
+      setEspecies((p) => p.map((e) => e.id === id ? { ...e, nome: n } : e));
+    }
+  };
+  const abrirTrocaEspecie = (id) => {
+    setModoExcluirEsp(false);
+    setOutraNome("");
+    setTrocarEspId(id);
+    setPickerOpen(true);
+  };
   const escolherEspecie = (n) => {
+    if (trocarEspId) {
+      trocarNomeEspecie(trocarEspId, n);
+      setTrocarEspId(null);
+      setPickerOpen(false);
+      return;
+    }
     const atual = espAtual;
     const exist = especies.find((e) => e.nome === n);
     if (atual && !atual.nome) {
@@ -1677,10 +1701,10 @@ async function salvarPNG(base64, imgUrl) {
     display: "flex",
     flexDirection: "column",
     gap: 0
-  } }, /* @__PURE__ */ React.createElement("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 10 } }, /* @__PURE__ */ React.createElement("div", { style: { fontSize: 14, color: "#999" } }, "Toque na esp\xE9cie:"), espAtual?.nome ? /* @__PURE__ */ React.createElement(
+  } }, /* @__PURE__ */ React.createElement("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 10 } }, trocarEspId ? /* @__PURE__ */ React.createElement("div", { style: { fontSize: 15, color: "#ffcc33", fontWeight: "bold", minWidth: 0, flex: 1, marginRight: 8 } }, "\u270E Trocar \u201C", (especies.find((e) => e.id === trocarEspId) || {}).nome || "", "\u201D por:") : /* @__PURE__ */ React.createElement("div", { style: { fontSize: 14, color: "#999" } }, "Toque na esp\xE9cie:"), espAtual?.nome || trocarEspId ? /* @__PURE__ */ React.createElement(
     "button",
     {
-      onClick: () => setPickerOpen(false),
+      onClick: () => { setTrocarEspId(null); setPickerOpen(false); },
       style: { ...BS("#1a1a1a", "#888"), fontSize: 13, padding: "6px 14px", borderRadius: 20 }
     },
     "\u2715 Sair"
@@ -1748,7 +1772,7 @@ async function salvarPNG(base64, imgUrl) {
     });
     const chip = (n, emUsoChip) => {
       const ex = especies.find((e) => e.nome === n && e.toras.length > 0);
-      const sel = espAtual?.nome === n;
+      const sel = trocarEspId ? (especies.find((e) => e.id === trocarEspId) || {}).nome === n : espAtual?.nome === n;
       return /* @__PURE__ */ React.createElement(
         "button",
         {
@@ -1815,7 +1839,20 @@ async function salvarPNG(base64, imgUrl) {
       }
     },
     "\uFF0B Adicionar"
-  ), /* @__PURE__ */ React.createElement(
+  ), !trocarEspId && espAtual?.nome && espAtual.toras.length > 0 && !modoExcluirEsp && /* @__PURE__ */ React.createElement(
+    "button",
+    {
+      onClick: () => abrirTrocaEspecie(espAtual.id),
+      style: {
+        ...BS("#2a2410", "#ffcc33"),
+        flex: 1,
+        fontSize: 13,
+        padding: "8px",
+        whiteSpace: "nowrap"
+      }
+    },
+    "\u270E Trocar esp\xE9cie"
+  ), !trocarEspId && /* @__PURE__ */ React.createElement(
     "button",
     {
       onClick: () => setModoExcluirEsp((o) => !o),
@@ -1955,6 +1992,21 @@ async function salvarPNG(base64, imgUrl) {
         acao: /* @__PURE__ */ React.createElement(
           React.Fragment,
           null,
+          /* @__PURE__ */ React.createElement(
+          "button",
+          {
+            onClick: () => { setAba("lancar"); abrirTrocaEspecie(esp.id); },
+            style: {
+              ...BS("transparent", "#ffcc33"),
+              fontSize: 13,
+              padding: "3px 9px",
+              flex: "none",
+              whiteSpace: "nowrap",
+              marginRight: 6
+            }
+          },
+          "\u270E Esp\xE9cie"
+        ),
           /* @__PURE__ */ React.createElement(
           "button",
           {
