@@ -345,7 +345,7 @@ let _id = 1;
 const uid = () => ++_id;
 const SKEY = "cubagem:carga";
 const HKEY = "cubagem:hist";
-const VERSAO = "v207";
+const VERSAO = "v208";
 const BKEY = "cubagem:bandeiras";
 const CORES_BANDEIRA = ["#e05252", "#3fa34d", "#3b82f6", "#eab308", "#a855f7", "#f97316", "#14b8a6", "#ec4899"];
 function cubar(rodo, comp, oco1 = 0, oco2 = 0) {
@@ -891,9 +891,11 @@ function CubagemApp() {
     vv.addEventListener("resize", onResize);
     return () => vv.removeEventListener("resize", onResize);
   }, []);
+  const regerarAposTroca = useRef(false);
   const trocarNomeEspecie = (id, n) => {
     const origem = especies.find((e) => e.id === id);
     if (!origem || !n || origem.nome === n) return;
+    if (pngUrl) regerarAposTroca.current = true;
     const destino = especies.find((e) => e.id !== id && e.nome === n);
     if (destino) {
       setEspecies((p) => p.filter((e) => e.id !== id).map((e) => e.id === destino.id ? { ...e, toras: [...e.toras, ...origem.toras] } : e));
@@ -1004,6 +1006,11 @@ function CubagemApp() {
   const prevBruto = especies.reduce((s, e) => s + e.toras.reduce((ss, t) => ss + t.bruto, 0), 0);
   const prevFM3 = freteBase === "bruto" ? prevBruto : prevLiq;
   const prevFRs = prevFM3 * (Number(fretePrc) || 0);
+  useEffect(() => {
+    if (!regerarAposTroca.current) return;
+    regerarAposTroca.current = false;
+    gerar();
+  }, [especies]);
   function gerar() {
     const especiesVisiveis = especies.filter((e) => !e.oculto);
     const torasVisiveis = especiesVisiveis.reduce((s, e) => s + e.toras.length, 0);
