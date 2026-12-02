@@ -345,7 +345,7 @@ let _id = 1;
 const uid = () => ++_id;
 const SKEY = "cubagem:carga";
 const HKEY = "cubagem:hist";
-const VERSAO = "v208";
+const VERSAO = "v209";
 const BKEY = "cubagem:bandeiras";
 const CORES_BANDEIRA = ["#e05252", "#3fa34d", "#3b82f6", "#eab308", "#a855f7", "#f97316", "#14b8a6", "#ec4899"];
 function cubar(rodo, comp, oco1 = 0, oco2 = 0) {
@@ -750,6 +750,10 @@ function CubagemApp() {
   const [divSel, setDivSel] = useState([]);
   const [divBandA, setDivBandA] = useState(null);
   const [divBandB, setDivBandB] = useState(null);
+  const [divSel2, setDivSel2] = useState([]);
+  const [divBandC, setDivBandC] = useState(null);
+  const [divTres, setDivTres] = useState(false);
+  const [divModo, setDivModo] = useState(1);
   const [gerBand, setGerBand] = useState(false);
   const [novaBandNome, setNovaBandNome] = useState("");
   const [novaBandCor, setNovaBandCor] = useState(CORES_BANDEIRA[0]);
@@ -1199,8 +1203,12 @@ function CubagemApp() {
   function abrirDivisao(h) {
     setDivHist(h);
     setDivSel([]);
+    setDivSel2([]);
+    setDivTres(false);
+    setDivModo(1);
     setDivBandA(null);
     setDivBandB(h.bandeira || null);
+    setDivBandC(h.bandeira || null);
   }
   function montarParte(h, ids, novoId, ts, bandeira) {
     const esps = [];
@@ -1244,13 +1252,27 @@ function CubagemApp() {
     if (!h) return;
     const todos = (h.especiesResumo || []).flatMap((er) => torasDivEsp(er).map((t) => t.id));
     const selA = todos.filter((id) => divSel.includes(id));
-    const selB = todos.filter((id) => !divSel.includes(id));
-    if (!selA.length || !selB.length) return;
     const base = Date.now();
     const tsPai = Number(h.ts) || base;
-    const parteA = montarParte(h, selA, `c${base}a`, tsPai - 1, divBandA);
-    const parteB = montarParte(h, selB, `c${base}b`, tsPai - 2, divBandB);
-    const idx = [parteA, parteB, ...historico.map((x) => x.id === h.id ? { ...x, dividido: true } : x)];
+    let partes;
+    if (divTres) {
+      const selB = todos.filter((id) => !divSel.includes(id) && divSel2.includes(id));
+      const selC = todos.filter((id) => !divSel.includes(id) && !divSel2.includes(id));
+      if (!selA.length || !selB.length || !selC.length) return;
+      partes = [
+        montarParte(h, selA, `c${base}a`, tsPai - 1, divBandA),
+        montarParte(h, selB, `c${base}b`, tsPai - 2, divBandB),
+        montarParte(h, selC, `c${base}c`, tsPai - 3, divBandC)
+      ];
+    } else {
+      const selB = todos.filter((id) => !divSel.includes(id));
+      if (!selA.length || !selB.length) return;
+      partes = [
+        montarParte(h, selA, `c${base}a`, tsPai - 1, divBandA),
+        montarParte(h, selB, `c${base}b`, tsPai - 2, divBandB)
+      ];
+    }
+    const idx = [...partes, ...historico.map((x) => x.id === h.id ? { ...x, dividido: true } : x)];
     setHistorico(idx);
     setDivHist(null);
     setHistSel(null);
@@ -1448,11 +1470,24 @@ async function salvarPNG(base64, imgUrl) {
   const folhaDividir = divHist ? (() => {
     const h = divHist;
     const todas = (h.especiesResumo || []).flatMap((er) => torasDivEsp(er));
-    const mSel = todas.filter((t) => divSel.includes(t.id));
-    const mRes = todas.filter((t) => !divSel.includes(t.id));
+    const parteDe = (id) => divSel.includes(id) ? 1 : divTres && divSel2.includes(id) ? 2 : 0;
+    const mSel = todas.filter((t) => parteDe(t.id) === 1);
+    const m2 = todas.filter((t) => parteDe(t.id) === 2);
+    const mRes = todas.filter((t) => parteDe(t.id) === 0);
     const soma = (l) => l.reduce((s, t) => s + (Number(t.m3) || 0), 0);
-    const ok = mSel.length > 0 && mRes.length > 0;
-    const togg = (ids, marcar) => setDivSel((p) => marcar ? [...p.filter((x) => !ids.includes(x)), ...ids] : p.filter((x) => !ids.includes(x)));
+    const ok = divTres ? mSel.length > 0 && m2.length > 0 && mRes.length > 0 : mSel.length > 0 && mRes.length > 0;
+    const modo = divTres ? divModo : 1;
+    const CORP = { 1: { txt: "#a5b4fc", bg: "#16143a", bgEsp: "#1e1b4b", borda: "#4444aa" }, 2: { txt: "#4ade80", bg: "#0f2a1a", bgEsp: "#123320", borda: "#2f7a4a" } };
+    const togg = (ids, marcar) => {
+      const tira = (p) => p.filter((x) => !ids.includes(x));
+      if (modo === 1) {
+        setDivSel((p) => marcar ? [...tira(p), ...ids] : tira(p));
+        if (marcar) setDivSel2(tira);
+      } else {
+        setDivSel2((p) => marcar ? [...tira(p), ...ids] : tira(p));
+        if (marcar) setDivSel(tira);
+      }
+    };
     const chips = (valor, setar) => /* @__PURE__ */ React.createElement("div", { style: { display: "flex", gap: 8, overflowX: "auto", padding: "4px 0 6px" } },
       chipBand({ id: "__sem", nome: "Sem bandeira", cor: "#666666" }, valor === null, () => setar(null)),
       ...bandeiras.map((b) => chipBand(b, valor === b.id, () => setar(b.id)))
@@ -1477,43 +1512,73 @@ async function salvarPNG(base64, imgUrl) {
         /* @__PURE__ */ React.createElement("div", { style: { fontSize: 16, fontWeight: "bold", color: "#fff" } }, "\u2702 Dividir romaneio"),
         /* @__PURE__ */ React.createElement("button", { onClick: () => setDivHist(null), style: { background: "none", border: "none", color: "#888", fontSize: 22, cursor: "pointer", padding: 0, lineHeight: 1 } }, "\u2715")
       ),
-      /* @__PURE__ */ React.createElement("div", { style: { fontSize: 13, color: "#888", marginBottom: 12 } }, h.titulo, /* @__PURE__ */ React.createElement("br", null), "Marque as toras que v\xE3o para a bandeira da Parte 1. O resto vai para a Parte 2."),
+      /* @__PURE__ */ React.createElement("div", { style: { fontSize: 13, color: "#888", marginBottom: 10 } }, h.titulo, /* @__PURE__ */ React.createElement("br", null), divTres ? "Escolha a parte abaixo e marque as toras dela. O que n\xE3o for marcado vai para a Parte 3." : "Marque as toras que v\xE3o para a bandeira da Parte 1. O resto vai para a Parte 2."),
+      /* @__PURE__ */ React.createElement("div", { style: { display: "flex", gap: 8, marginBottom: 12 } },
+        /* @__PURE__ */ React.createElement("button", {
+          onClick: () => { setDivTres(false); setDivModo(1); },
+          style: { flex: 1, padding: "10px 8px", borderRadius: 8, fontSize: 14, cursor: "pointer", border: `1px solid ${!divTres ? "#6366f1" : "#333"}`, background: !divTres ? "#1e1b4b" : "#181818", color: !divTres ? "#fff" : "#999" }
+        }, "2 partes"),
+        /* @__PURE__ */ React.createElement("button", {
+          onClick: () => setDivTres(true),
+          style: { flex: 1, padding: "10px 8px", borderRadius: 8, fontSize: 14, cursor: "pointer", border: `1px solid ${divTres ? "#6366f1" : "#333"}`, background: divTres ? "#1e1b4b" : "#181818", color: divTres ? "#fff" : "#999" }
+        }, "3 partes")
+      ),
+      divTres && /* @__PURE__ */ React.createElement("div", { style: { position: "sticky", top: -18, zIndex: 2, background: "#111", padding: "6px 0 10px" } },
+        /* @__PURE__ */ React.createElement("div", { style: { fontSize: 12, color: "#888", marginBottom: 6 } }, "Marcando toras para:"),
+        /* @__PURE__ */ React.createElement("div", { style: { display: "flex", gap: 8 } },
+          ...[1, 2].map((n) => /* @__PURE__ */ React.createElement("button", {
+            key: n,
+            onClick: () => setDivModo(n),
+            style: { flex: 1, padding: "11px 8px", borderRadius: 8, fontSize: 15, fontWeight: "bold", cursor: "pointer", border: `2px solid ${modo === n ? CORP[n].txt : "#333"}`, background: modo === n ? CORP[n].bgEsp : "#181818", color: modo === n ? CORP[n].txt : "#888" }
+          }, `\u25CF Parte ${n}`))
+        )
+      ),
       ...(h.especiesResumo || []).map((er) => {
         const ts = torasDivEsp(er);
         const ids = ts.map((t) => t.id);
-        const todasMarc = ids.every((id) => divSel.includes(id));
-        const algumas = !todasMarc && ids.some((id) => divSel.includes(id));
+        const todasMarc = ids.every((id) => parteDe(id) === modo);
+        const algumas = !todasMarc && ids.some((id) => parteDe(id) !== 0);
+        const cE = CORP[modo];
         return /* @__PURE__ */ React.createElement("div", { key: er.nome, style: { border: "1px solid #252525", borderRadius: 10, marginBottom: 10, overflow: "hidden" } },
           /* @__PURE__ */ React.createElement("button", {
             onClick: () => togg(ids, !todasMarc),
-            style: { width: "100%", display: "flex", alignItems: "center", gap: 10, background: todasMarc ? "#1e1b4b" : "#181818", border: "none", borderBottom: "1px solid #252525", color: "#818cf8", padding: "11px 12px", fontSize: 15, fontWeight: "bold", fontFamily: "system-ui,Roboto,'Segoe UI',sans-serif", cursor: "pointer", textAlign: "left" }
+            style: { width: "100%", display: "flex", alignItems: "center", gap: 10, background: todasMarc ? cE.bgEsp : "#181818", border: "none", borderBottom: "1px solid #252525", color: "#818cf8", padding: "11px 12px", fontSize: 15, fontWeight: "bold", fontFamily: "system-ui,Roboto,'Segoe UI',sans-serif", cursor: "pointer", textAlign: "left" }
           },
-            /* @__PURE__ */ React.createElement("span", { style: { fontSize: 18, color: todasMarc ? "#a5b4fc" : algumas ? "#a5b4fc" : "#555", width: 20 } }, todasMarc ? "\u2611" : algumas ? "\u25A3" : "\u2610"),
+            /* @__PURE__ */ React.createElement("span", { style: { fontSize: 18, color: todasMarc ? cE.txt : algumas ? "#aaa" : "#555", width: 20 } }, todasMarc ? "\u2611" : algumas ? "\u25A3" : "\u2610"),
             /* @__PURE__ */ React.createElement("span", { style: { flex: 1 } }, er.nome, " ", /* @__PURE__ */ React.createElement("span", { style: { color: "#777", fontSize: 13 } }, `${ts[0].legacy ? (er.ntoras || "?") : ts.length}t`)),
             /* @__PURE__ */ React.createElement("span", { style: { color: "#f97316", fontSize: 13 } }, fmtM3(soma(ts)))
           ),
           ...(ts[0].legacy ? [] : ts.map((t) => {
-            const m = divSel.includes(t.id);
+            const pt = parteDe(t.id);
+            const m = pt !== 0;
+            const cT = CORP[pt] || CORP[1];
             return /* @__PURE__ */ React.createElement("button", {
               key: t.id,
-              onClick: () => togg([t.id], !m),
-              style: { width: "100%", display: "flex", alignItems: "center", gap: 10, background: m ? "#16143a" : "transparent", border: "none", borderBottom: "1px solid #1c1c1c", color: m ? "#fff" : "#bbb", padding: "9px 12px 9px 22px", fontSize: 14, fontFamily: "monospace", cursor: "pointer", textAlign: "left" }
+              onClick: () => togg([t.id], pt !== modo),
+              style: { width: "100%", display: "flex", alignItems: "center", gap: 10, background: m ? cT.bg : "transparent", border: "none", borderBottom: "1px solid #1c1c1c", color: m ? "#fff" : "#bbb", padding: "9px 12px 9px 22px", fontSize: 14, fontFamily: "monospace", cursor: "pointer", textAlign: "left" }
             },
-              /* @__PURE__ */ React.createElement("span", { style: { fontSize: 17, color: m ? "#a5b4fc" : "#555", width: 20 } }, m ? "\u2611" : "\u2610"),
+              /* @__PURE__ */ React.createElement("span", { style: { fontSize: 17, color: m ? cT.txt : "#555", width: 20 } }, m ? "\u2611" : "\u2610"),
+              divTres && m && /* @__PURE__ */ React.createElement("span", { style: { fontSize: 11, color: cT.txt, border: `1px solid ${cT.borda}`, borderRadius: 4, padding: "0 5px", fontFamily: "system-ui,Roboto,sans-serif" } }, `P${pt}`),
               /* @__PURE__ */ React.createElement("span", { style: { flex: 1 } }, `${t.rodo}x${t.comp}`, (Number(t.oco1) || Number(t.oco2)) ? ` \u2022${t.oco1}x${t.oco2}` : ""),
               /* @__PURE__ */ React.createElement("span", { style: { color: "#f97316" } }, fmtM3(Number(t.m3) || 0))
             );
           }))
         );
       }),
-      caixa("Parte 1 (marcadas)", mSel, divBandA, setDivBandA, "#4444aa"),
-      caixa("Parte 2 (restante)", mRes, divBandB, setDivBandB, "#333"),
+      ...(divTres ? [
+        caixa("Parte 1 (marcadas)", mSel, divBandA, setDivBandA, "#4444aa"),
+        caixa("Parte 2 (marcadas)", m2, divBandB, setDivBandB, "#2f7a4a"),
+        caixa("Parte 3 (restante)", mRes, divBandC, setDivBandC, "#333")
+      ] : [
+        caixa("Parte 1 (marcadas)", mSel, divBandA, setDivBandA, "#4444aa"),
+        caixa("Parte 2 (restante)", mRes, divBandB, setDivBandB, "#333")
+      ]),
       /* @__PURE__ */ React.createElement("button", {
         onClick: confirmarDivisao,
         disabled: !ok,
         style: { ...BSP, width: "100%", marginTop: 16, padding: "14px 16px", fontSize: 16, opacity: ok ? 1 : 0.4 }
-      }, "\u2702 Dividir em 2 romaneios"),
-      /* @__PURE__ */ React.createElement("div", { style: { fontSize: 12, color: "#777", marginTop: 10, lineHeight: 1.4 } }, "O original fica guardado como \u201Cdividido\u201D e sai da soma do Resumo. Para dividir em 3, divida uma das partes de novo.")
+      }, divTres ? "\u2702 Dividir em 3 romaneios" : "\u2702 Dividir em 2 romaneios"),
+      /* @__PURE__ */ React.createElement("div", { style: { fontSize: 12, color: "#777", marginTop: 10, lineHeight: 1.4 } }, "O original fica guardado como \u201Cdividido\u201D e sai da soma do Resumo.")
     ));
   })() : null;
   const folhaGerenciar = gerBand ? /* @__PURE__ */ React.createElement("div", {
