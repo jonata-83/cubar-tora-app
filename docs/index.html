@@ -345,7 +345,7 @@ let _id = 1;
 const uid = () => ++_id;
 const SKEY = "cubagem:carga";
 const HKEY = "cubagem:hist";
-const VERSAO = "v209";
+const VERSAO = "v210";
 const BKEY = "cubagem:bandeiras";
 const CORES_BANDEIRA = ["#e05252", "#3fa34d", "#3b82f6", "#eab308", "#a855f7", "#f97316", "#14b8a6", "#ec4899"];
 function cubar(rodo, comp, oco1 = 0, oco2 = 0) {
@@ -1571,7 +1571,12 @@ async function salvarPNG(base64, imgUrl) {
         caixa("Parte 3 (restante)", mRes, divBandC, setDivBandC, "#333")
       ] : [
         caixa("Parte 1 (marcadas)", mSel, divBandA, setDivBandA, "#4444aa"),
-        caixa("Parte 2 (restante)", mRes, divBandB, setDivBandB, "#333")
+        caixa("Parte 2 (restante)", mRes, divBandB, setDivBandB, "#333"),
+        /* @__PURE__ */ React.createElement("button", {
+          key: "add3",
+          onClick: () => { setDivTres(true); setDivModo(1); },
+          style: { width: "100%", marginTop: 12, padding: "12px 16px", borderRadius: 10, fontSize: 15, cursor: "pointer", border: "1px dashed #2f7a4a", background: "#0f2a1a", color: "#4ade80" }
+        }, "\uFF0B Adicionar Parte 3 (mais uma bandeira)")
       ]),
       /* @__PURE__ */ React.createElement("button", {
         onClick: confirmarDivisao,
