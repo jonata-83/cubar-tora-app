@@ -345,7 +345,7 @@ let _id = 1;
 const uid = () => ++_id;
 const SKEY = "cubagem:carga";
 const HKEY = "cubagem:hist";
-const VERSAO = "v210";
+const VERSAO = "v211";
 const BKEY = "cubagem:bandeiras";
 const CORES_BANDEIRA = ["#e05252", "#3fa34d", "#3b82f6", "#eab308", "#a855f7", "#f97316", "#14b8a6", "#ec4899"];
 function cubar(rodo, comp, oco1 = 0, oco2 = 0) {
@@ -1470,17 +1470,20 @@ async function salvarPNG(base64, imgUrl) {
   const folhaDividir = divHist ? (() => {
     const h = divHist;
     const todas = (h.especiesResumo || []).flatMap((er) => torasDivEsp(er));
-    const parteDe = (id) => divSel.includes(id) ? 1 : divTres && divSel2.includes(id) ? 2 : 0;
+    const parteDe = (id) => divSel.includes(id) ? 1 : !divTres ? 0 : divSel2.includes(id) ? 2 : 3;
     const mSel = todas.filter((t) => parteDe(t.id) === 1);
     const m2 = todas.filter((t) => parteDe(t.id) === 2);
-    const mRes = todas.filter((t) => parteDe(t.id) === 0);
+    const mRes = todas.filter((t) => parteDe(t.id) === (divTres ? 3 : 0));
     const soma = (l) => l.reduce((s, t) => s + (Number(t.m3) || 0), 0);
     const ok = divTres ? mSel.length > 0 && m2.length > 0 && mRes.length > 0 : mSel.length > 0 && mRes.length > 0;
     const modo = divTres ? divModo : 1;
-    const CORP = { 1: { txt: "#a5b4fc", bg: "#16143a", bgEsp: "#1e1b4b", borda: "#4444aa" }, 2: { txt: "#4ade80", bg: "#0f2a1a", bgEsp: "#123320", borda: "#2f7a4a" } };
+    const CORP = { 1: { txt: "#a5b4fc", bg: "#16143a", bgEsp: "#1e1b4b", borda: "#4444aa" }, 2: { txt: "#4ade80", bg: "#0f2a1a", bgEsp: "#123320", borda: "#2f7a4a" }, 3: { txt: "#fbbf24", bg: "#2a2108", bgEsp: "#33280a", borda: "#7a5a10" } };
     const togg = (ids, marcar) => {
       const tira = (p) => p.filter((x) => !ids.includes(x));
-      if (modo === 1) {
+      if (modo === 3 || (divTres && !marcar)) {
+        setDivSel(tira);
+        setDivSel2(tira);
+      } else if (modo === 1) {
         setDivSel((p) => marcar ? [...tira(p), ...ids] : tira(p));
         if (marcar) setDivSel2(tira);
       } else {
@@ -1512,7 +1515,7 @@ async function salvarPNG(base64, imgUrl) {
         /* @__PURE__ */ React.createElement("div", { style: { fontSize: 16, fontWeight: "bold", color: "#fff" } }, "\u2702 Dividir romaneio"),
         /* @__PURE__ */ React.createElement("button", { onClick: () => setDivHist(null), style: { background: "none", border: "none", color: "#888", fontSize: 22, cursor: "pointer", padding: 0, lineHeight: 1 } }, "\u2715")
       ),
-      /* @__PURE__ */ React.createElement("div", { style: { fontSize: 13, color: "#888", marginBottom: 10 } }, h.titulo, /* @__PURE__ */ React.createElement("br", null), divTres ? "Escolha a parte abaixo e marque as toras dela. O que n\xE3o for marcado vai para a Parte 3." : "Marque as toras que v\xE3o para a bandeira da Parte 1. O resto vai para a Parte 2."),
+      /* @__PURE__ */ React.createElement("div", { style: { fontSize: 13, color: "#888", marginBottom: 10 } }, h.titulo, /* @__PURE__ */ React.createElement("br", null), divTres ? "Escolha a parte (1, 2 ou 3) e toque nas toras dela. As toras come\xE7am todas na Parte 3." : "Marque as toras que v\xE3o para a bandeira da Parte 1. O resto vai para a Parte 2."),
       /* @__PURE__ */ React.createElement("div", { style: { display: "flex", gap: 8, marginBottom: 12 } },
         /* @__PURE__ */ React.createElement("button", {
           onClick: () => { setDivTres(false); setDivModo(1); },
@@ -1526,7 +1529,7 @@ async function salvarPNG(base64, imgUrl) {
       divTres && /* @__PURE__ */ React.createElement("div", { style: { position: "sticky", top: -18, zIndex: 2, background: "#111", padding: "6px 0 10px" } },
         /* @__PURE__ */ React.createElement("div", { style: { fontSize: 12, color: "#888", marginBottom: 6 } }, "Marcando toras para:"),
         /* @__PURE__ */ React.createElement("div", { style: { display: "flex", gap: 8 } },
-          ...[1, 2].map((n) => /* @__PURE__ */ React.createElement("button", {
+          ...[1, 2, 3].map((n) => /* @__PURE__ */ React.createElement("button", {
             key: n,
             onClick: () => setDivModo(n),
             style: { flex: 1, padding: "11px 8px", borderRadius: 8, fontSize: 15, fontWeight: "bold", cursor: "pointer", border: `2px solid ${modo === n ? CORP[n].txt : "#333"}`, background: modo === n ? CORP[n].bgEsp : "#181818", color: modo === n ? CORP[n].txt : "#888" }
@@ -1537,7 +1540,7 @@ async function salvarPNG(base64, imgUrl) {
         const ts = torasDivEsp(er);
         const ids = ts.map((t) => t.id);
         const todasMarc = ids.every((id) => parteDe(id) === modo);
-        const algumas = !todasMarc && ids.some((id) => parteDe(id) !== 0);
+        const algumas = !todasMarc && ids.some((id) => parteDe(id) !== 0 && (divTres ? parteDe(id) === modo : true));
         const cE = CORP[modo];
         return /* @__PURE__ */ React.createElement("div", { key: er.nome, style: { border: "1px solid #252525", borderRadius: 10, marginBottom: 10, overflow: "hidden" } },
           /* @__PURE__ */ React.createElement("button", {
@@ -1566,9 +1569,9 @@ async function salvarPNG(base64, imgUrl) {
         );
       }),
       ...(divTres ? [
-        caixa("Parte 1 (marcadas)", mSel, divBandA, setDivBandA, "#4444aa"),
-        caixa("Parte 2 (marcadas)", m2, divBandB, setDivBandB, "#2f7a4a"),
-        caixa("Parte 3 (restante)", mRes, divBandC, setDivBandC, "#333")
+        caixa("Parte 1", mSel, divBandA, setDivBandA, "#4444aa"),
+        caixa("Parte 2", m2, divBandB, setDivBandB, "#2f7a4a"),
+        caixa("Parte 3", mRes, divBandC, setDivBandC, "#7a5a10")
       ] : [
         caixa("Parte 1 (marcadas)", mSel, divBandA, setDivBandA, "#4444aa"),
         caixa("Parte 2 (restante)", mRes, divBandB, setDivBandB, "#333"),
